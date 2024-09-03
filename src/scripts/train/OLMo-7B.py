@@ -144,6 +144,7 @@ def build_config(run_name: str, cluster: str, overrides: List[str]) -> Experimen
             data_loader_workers=4,
             metrics_collect_interval=10,
             cancel_check_interval=1,
+            z_loss_multiplier=1e-5,
         )
         .with_callback(
             "lr_scheduler", SchedulerCallback(scheduler=CosWithWarmup(warmup_steps=2000))
