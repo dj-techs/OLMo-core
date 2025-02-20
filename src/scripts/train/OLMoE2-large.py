@@ -14,6 +14,7 @@ from olmo_core.train import TrainerConfig
 from olmo_core.train.callbacks import CheckpointerCallback, CometCallback, WandBCallback
 from olmo_core.train.train_module import (
     TransformerDataParallelConfig,
+    TransformerDataParallelWrappingStrategy,
     TransformerExpertParallelConfig,
     TransformerTrainModuleConfig,
 )
@@ -22,7 +23,24 @@ log = logging.getLogger(__name__)
 
 
 def build_model_config(common: CommonComponents) -> TransformerConfig:
-    return TransformerConfig.olmoe2_large(vocab_size=common.tokenizer.padded_vocab_size())
+    d_model = 4096
+    return TransformerConfig.llama_like_moe(
+        vocab_size=common.tokenizer.padded_vocab_size(),
+        d_model=d_model,
+        n_layers=32,
+        n_heads=32,
+        num_experts=64,
+        top_k=2,
+        expert_hidden_size=int(0.5 * d_model),
+        shared_expert_hidden_size=d_model * 2,
+        capacity_factor=1.05,
+        lb_loss_weight=0.01,
+        z_loss_weight=0.001,
+        reordered_norm=True,
+        qk_norm=True,
+        rope_theta=500_000,
+        layer_norm_eps=1e-6,
+    )
 
 
 def build_train_module_config(common: CommonComponents) -> TransformerTrainModuleConfig:
@@ -40,9 +58,13 @@ def build_train_module_config(common: CommonComponents) -> TransformerTrainModul
         ),
         compile_model=True,
         dp_config=TransformerDataParallelConfig(
-            name=DataParallelType.hsdp, param_dtype=DType.bfloat16, reduce_dtype=DType.float32
+            name=DataParallelType.hsdp,
+            param_dtype=DType.bfloat16,
+            reduce_dtype=DType.float32,
+            num_replicas=1,  # to enable full-way expert parallel
+            wrapping_strategy=TransformerDataParallelWrappingStrategy.fine_grained,
         ),
-        ep_config=TransformerExpertParallelConfig(degree=8),
+        ep_config=TransformerExpertParallelConfig(degree=-1),
         float8_config=Float8Config(enabled=False),
         z_loss_multiplier=1e-5,
         compile_loss=True,
