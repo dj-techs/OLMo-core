@@ -167,7 +167,7 @@ jobs:
           workspace: ${{ env.BEAKER_WORKSPACE }}
 
       - name: GPU Tests
-        uses: allenai/beaker-run-action@v1.2
+        uses: allenai/beaker-run-action@v2.0
         if: env.BEAKER_TOKEN != ''
         with:
           spec: |
